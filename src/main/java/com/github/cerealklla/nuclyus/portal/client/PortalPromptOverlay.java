@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Portal;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.client.gui.GuiLayer;
@@ -48,12 +49,22 @@ public final class PortalPromptOverlay implements GuiLayer {
 
     @Override
     public void render(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
-        if (!NuclyusConfig.DISABLE_VANILLA_PORTAL_AUTO_TELEPORT.get() || !isLookingAtPortal()) {
+        BlockState target = targetedBlock();
+        if (target == null) {
+            return;
+        }
+        // A block registered via BlockPromptRegistry (2026-11-30) shows its own hint; otherwise the
+        // portal hint, only while right-click portal crossing is actually on.
+        Component prompt = BlockPromptRegistry.promptFor(target).orElse(null);
+        if (prompt == null && NuclyusConfig.DISABLE_VANILLA_PORTAL_AUTO_TELEPORT.get() && target.getBlock() instanceof Portal) {
+            prompt = TEXT;
+        }
+        if (prompt == null) {
             return;
         }
 
         Font font = Minecraft.getInstance().font;
-        String label = TEXT.getString();
+        String label = prompt.getString();
         int textWidth = font.width(label);
         int centerX = guiGraphics.guiWidth() / 2;
         int bottom = guiGraphics.guiHeight() - BOTTOM_MARGIN;
@@ -66,16 +77,17 @@ public final class PortalPromptOverlay implements GuiLayer {
         guiGraphics.text(font, label, centerX - textWidth / 2, textY, TEXT_COLOR);
     }
 
-    private static boolean isLookingAtPortal() {
+    /** The block under the crosshair within interaction range, or {@code null}. */
+    private static BlockState targetedBlock() {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || minecraft.screen != null) {
-            return false;
+            return null;
         }
         HitResult hitResult = minecraft.hitResult;
         if (!(hitResult instanceof BlockHitResult blockHit) || hitResult.getType() != HitResult.Type.BLOCK) {
-            return false;
+            return null;
         }
-        return player.level().getBlockState(blockHit.getBlockPos()).getBlock() instanceof Portal;
+        return player.level().getBlockState(blockHit.getBlockPos());
     }
 }
