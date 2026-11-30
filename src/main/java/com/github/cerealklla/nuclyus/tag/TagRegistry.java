@@ -58,8 +58,16 @@ public final class TagRegistry {
      *  explicitly removed would reappear on restart -- accepted, same tradeoff every other
      *  `ensureX`-style bootstrap in this suite already carries. */
     private static final List<String> BUILT_IN_TAGS = List.of(
-            "HasMobs", "MobFree", "Tunnel", "CitySewer", "AntNest", "Orcish", "Human", "Natural",
-            "Dark", "SemiDark", "WellLit", "Abandoned", "Mineshaft");
+            "Tunnel", "CitySewer", "AntNest", "Orcish", "Human", "Natural",
+            "Dark", "SemiDark", "WellLit", "Abandoned", "Mineshaft",
+            // 2026-11-30: marks the ENTRANCE WyrldPrint holding a Dungeon Entrance door -- see
+            // TinyWyrlds' generate.OneOffGenerator#DUNGEON_ENTRANCE_TAG.
+            "DungeonEntrance");
+
+    /** Tags that used to be built-in and have been retired -- 2026-11-30, explicit user call: "remove
+     *  the MobFree and HasMobs tags entirely, and leave those purely as dungeon generation parameters"
+     *  (now TinyWyrlds' WyrldRecipe#hasMobs). Removed from the saved vocabulary on every boot. */
+    private static final List<String> RETIRED_TAGS = List.of("HasMobs", "MobFree");
 
     private TagRegistry() {
     }
@@ -75,6 +83,11 @@ public final class TagRegistry {
     public static void loadOrGenerate(MinecraftServer server) {
         APPROVED.loadOrGenerate(server);
         PENDING.loadOrGenerate(server);
+        // Retired tags are removed from an already-saved vocabulary too -- mergeMissing only ever adds.
+        for (String retired : RETIRED_TAGS) {
+            APPROVED.remove(retired);
+            PENDING.remove(retired);
+        }
     }
 
     public static List<String> approvedTags() {
